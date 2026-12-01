@@ -14,6 +14,7 @@ type TPedidoMestre = class
     Fmped_fpgt_prazos:string;
     Fmped_fpgt_codigo:string;
     Fmped_port_codigo:string;
+    Fmped_repr_codigo:integer;
     procedure Setmped_numerodoc(const Value: Integer);
     procedure Setmped_transacao(const Value: string);
     procedure Setmped_tipo_codigo(const Value: integer);
@@ -24,6 +25,7 @@ type TPedidoMestre = class
     procedure Setmped_fpgt_prazos(const Value: string);
     procedure Setmped_fpgt_codigo(const Value: string);
     procedure Setmped_port_codigo(const Value: string);
+    procedure Setmped_repr_codigo(const Value: integer);
   public
     [FieldName('mped_transacao')]
     property mped_transacao:string read Fmped_transacao write Setmped_transacao;
@@ -45,6 +47,8 @@ type TPedidoMestre = class
     property mped_fpgt_codigo:string read Fmped_fpgt_codigo write Setmped_fpgt_codigo;
     [FieldName('mped_port_codigo')]
     property mped_port_codigo:string read Fmped_port_codigo write Setmped_port_codigo;
+    [FieldName('mped_repr_codigo')]
+    property mped_repr_codigo:integer read Fmped_repr_codigo write Setmped_repr_codigo;
 
 end;
 
@@ -76,6 +80,11 @@ end;
 procedure TPedidoMestre.Setmped_port_codigo(const Value: string);
 begin
    FMped_port_codigo := Value;
+end;
+
+procedure TPedidoMestre.Setmped_repr_codigo(const Value: integer);
+begin
+   Fmped_repr_codigo := Value;
 end;
 
 procedure TPedidoMestre.Setmped_tipo_codigo(const Value: Integer);

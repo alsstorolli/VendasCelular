@@ -1268,6 +1268,7 @@ var ipservidor:string;
     LResponse:IResponse;
 begin
 
+     Mensagem('iniciando a transação',1000,'S');
      dm.conexao.StartTransaction;
      Mensagem('baixando pedidos mestre da api',1000,'S');
      if cb.IsChecked then ipservidor:=Edenderecoftplocal.text
@@ -1842,7 +1843,9 @@ begin
       PedidoM.mped_fpgt_prazos:=pedidosMApi[p].GetValue<string>('mped_fpgt_prazos');
       PedidoM.mped_fpgt_codigo:=pedidosMApi[p].GetValue<string>('mped_fpgt_codigo');
       PedidoM.mped_port_codigo:=pedidosMApi[p].GetValue<string>('mped_port_codigo');
-      ListaPedidos.Add(PedidoM);
+      PedidoM.mped_repr_codigo:=pedidosMApi[p].GetValue<Integer>('mped_repr_codigo');
+      if EdoVendedor then
+        ListaPedidos.Add(PedidoM);
     end;
 //    mensagem('Checando quantidade de pedidos mestre em ListaPedidos',2000,'S');
     if ListaPedidos.Count>0 then begin
@@ -2655,7 +2658,7 @@ begin
 //        AniIndicator1.Enabled := true;
         Memomsg.Items.Clear;
         Mensagem('inicio baixa do histórico de pedidos da api',1000,'S');
-//{
+
         TThread.CreateAnonymousThread(procedure
         begin
 
@@ -2663,13 +2666,19 @@ begin
                 TThread.Synchronize(nil, procedure
                 begin
 //                        TLoading.Hide;
+                   Memomsg.BeginUpdate;
+                   Memomsg.ScrollToItem(Memomsg.ListItems[Memomsg.Count - 1]);
                    AniIndicator1.Visible := false;
                    AniIndicator1.Enabled := false;
 //                   Mensagem('Terminado de baixar produtos da api',1000);
+                   Memomsg.EndUpdate;
 
                 end);
 
         end).Start;
+
+
+//                BaixaHistoricoPedidos;
 
 end;
 
@@ -2849,14 +2858,17 @@ procedure TFPedido.sblimpapedidosClick(Sender: TObject);
 begin
    dm.Q.Close;
    dm.Q.sql.Clear;
+   mensagem('Apagando pedidos mestre',1000,'S');
    dm.Q.sql.Add('delete from movped where mped_datamvto<='+DAtetosql(EdateDAta.Date));
    dm.Q.ExecSQL;
    dm.Q.Close;
    dm.Q.sql.Clear;
+   mensagem('Apagando pedidos detalhe',1000,'S');
    dm.Q.sql.Add('delete from movpeddet where mpdd_datamvto<='+DAtetosql(EdateDAta.Date));
    dm.Q.ExecSQL;
    dm.Q.Close;
    sblimpapedidos.Text:='OK até '+Edatedata.Text;
+   mensagem('Pedidos apagados até '+Edatedata.Text,1000,'N');
 
 end;
 

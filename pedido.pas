@@ -14,7 +14,8 @@ uses
   FMX.EditBox, FMX.NumberBox, FMX.DateTimeCtrls, DateUtils, FMX.Grid.Style,
   FMX.ScrollBox, FMX.Ani,System.JSON, REST.Types, REST.Client,
   Data.Bind.ObjectScope, FMX.Memo, FMX.Memo.Types,  idftpcommon,
-  RESTRequest4D, FMX.ListBox, produtos2, FMX.Objects;
+  RESTRequest4D, FMX.ListBox, produtos2, FMX.Objects,
+  FMX.DialogService;
 
 type
   TFPedido = class(TForm)
@@ -1270,7 +1271,11 @@ begin
 
      Mensagem('iniciando a transação',1000,'S');
      dm.conexao.StartTransaction;
-     Mensagem('baixando pedidos mestre da api',1000,'S');
+      TThread.Queue(nil, procedure
+          begin
+            Mensagem('conectando com  o servidor',1000,'S');
+          end);
+
      if cb.IsChecked then ipservidor:=Edenderecoftplocal.text
      else ipservidor:=Edenderecoftp.text;
      LResponse:=TRequest.New.BaseURL( 'http://'+ipservidor+':'+Edporta.Text+'/pedidosmestre')
@@ -1279,6 +1284,11 @@ begin
 //                 .Token('Bearer '+FToken)
 //                 .AddBody(cJson).Put;
       retorno:=LResponse.Content;
+      TThread.Queue(nil, procedure
+          begin
+            mensagem('Baixando pedidos mestre...',1000,'S');
+          end);
+
       if LResponse.StatusCode=200 then begin
          Mensagem('incluindo pedidos mestre...',1000,'S');
          IncluiHistPedidosMestre(retorno);
@@ -1641,11 +1651,21 @@ begin
       Clientes.Clie_Cidade:=(portadoresApi[p].GetValue<string>('clie_cidade'));
       Clientes.Clie_Cnpjcpf:=(portadoresApi[p].GetValue<string>('clie_cnpjcpf'));
 //      Clientes.Clie_Uf:=(portadoresApi[p].GetValue<string>('clie_uf'));
-      ListaClientes.Add(Clientes);
+
+      if trim(portadoresApi[p].GetValue<String>('clie_repr_codigo'))='' then
+         Clientes.Clie_repr_Codigo:=0
+      else
+        Clientes.Clie_repr_Codigo:=portadoresApi[p].GetValue<integer>('clie_repr_codigo');
+      if Clientes.Clie_repr_Codigo>0 then begin
+//          if IntToStr(Clientes.Clie_repr_Codigo)=Edrepr_codigo.Text then
+          if VarToStr(Clientes.Clie_repr_Codigo)=Edrepr_codigo.Text then
+             ListaClientes.Add(Clientes);
+//             TDialogService.ShowMessage('portadoresApi[p]='+portadoresApi[p].ToString  );
+      end;
     end;
     if ListaClientes.Count>0 then begin
        if not dm.conexao.Connected then dm.conexao.Connected:=true;
-//       mensagem('Apagando clientes do sistema');
+       mensagem('Apagando clientes do sistema',1000,'S');
        dm.Q.Close;
        dm.Q.sql.Clear;
        dm.Q.sql.Add('delete from clientes');
@@ -1660,6 +1680,7 @@ begin
          dm.TabClientes.FieldByName('clie_razaosocial').asstring:=Listaclientes[p].Clie_Razaosocial;
          dm.TabClientes.FieldByName('clie_cidade').asstring:=Listaclientes[p].Clie_Cidade;
          dm.TabClientes.FieldByName('clie_cnpjcpf').asstring:=Listaclientes[p].Clie_Cnpjcpf;
+         dm.TabClientes.FieldByName('clie_repr_codigo').asinteger:=Listaclientes[p].Clie_repr_Codigo;
          dm.TabClientes.Post;
        end;
        if (ListaClientes.Count>0) then begin
@@ -1806,6 +1827,7 @@ var obj:TJSONObject;
     ListaPedidos:TObjectList<TPedidoMestre>;
     p:integer;
     FS: TFormatSettings;
+    Edovendedor:boolean;
 begin
 
     FS := TFormatSettings.Create('pt-BR');
@@ -1844,6 +1866,12 @@ begin
       PedidoM.mped_fpgt_codigo:=pedidosMApi[p].GetValue<string>('mped_fpgt_codigo');
       PedidoM.mped_port_codigo:=pedidosMApi[p].GetValue<string>('mped_port_codigo');
       PedidoM.mped_repr_codigo:=pedidosMApi[p].GetValue<Integer>('mped_repr_codigo');
+      if (trim(Edrepr_codigo.Text)='') or (trim(Edrepr_codigo.Text)='0') then
+         edovendedor:=true
+      else if IntToStr(PedidoM.mped_repr_codigo)=EdRepr_codigo.Text then
+         edovendedor:=true
+      else
+         edovendedor:=false;
       if EdoVendedor then
         ListaPedidos.Add(PedidoM);
     end;
@@ -2099,7 +2127,11 @@ procedure TFPedido.sbimpclientesapiClick(Sender: TObject);
 ////////////////////////////////////////////////////////////
 begin
 // 24.10.26
-       if trim(EdSenha.text) <> '954854' then exit;
+//       if trim(EdSenha.text) <> '954854' then exit;
+        if (trim(Edrepr_codigo.Text)='') or  (trim(Edrepr_codigo.Text)='0') then begin
+           TDialogService.ShowMessage('Obrigatório informar codigo do vendedor!');
+           exit;
+        end;
         AniIndicator1.Visible := true;
         AniIndicator1.Enabled := true;
         Mensagem('baixando clientes da api',1000);
@@ -2654,6 +2686,7 @@ end;
 
 procedure TFPedido.sbimportahistmestreClick(Sender: TObject);
 begin
+
 //        AniIndicator1.Visible := true;
 //        AniIndicator1.Enabled := true;
         Memomsg.Items.Clear;
@@ -2670,7 +2703,6 @@ begin
                    Memomsg.ScrollToItem(Memomsg.ListItems[Memomsg.Count - 1]);
                    AniIndicator1.Visible := false;
                    AniIndicator1.Enabled := false;
-//                   Mensagem('Terminado de baixar produtos da api',1000);
                    Memomsg.EndUpdate;
 
                 end);

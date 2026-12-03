@@ -10,12 +10,14 @@ type TClientes = class
     FClie_Cnpjcpf: String;
     FClie_Cidade: String;
     FClie_repr_codigo: Integer;
+    FClie_Tipo: String;
     procedure SetClie_Codigo(const Value: Integer);
     procedure SetClie_Nome(const Value: String);
     procedure SetClie_Razaosocial(const Value: String);
     procedure SetClie_Cidade(const Value: String);
     procedure SetClie_Cnpjcpf(const Value: String);
     procedure SetClie_repr_Codigo(const Value: Integer);
+    procedure SetClie_Tipo(const Value: String);
   public
     [FieldName('Clie_Codigo')]
     property Clie_Codigo:Integer read FClie_Codigo write SetClie_Codigo;
@@ -29,6 +31,8 @@ type TClientes = class
     property Clie_Cnpjcpf:String read FClie_Cnpjcpf write SetClie_Cnpjcpf;
     [FieldName('Clie_repr_Codigo')]
     property Clie_repr_Codigo:Integer read FClie_repr_Codigo write SetClie_repr_Codigo;
+    [FieldName('Clie_Tipo')]
+    property Clie_Tipo:String read FClie_Tipo write SetClie_Tipo;
 
 end;
 
@@ -67,5 +71,10 @@ begin
   FClie_repr_Codigo := Value;
 end;
 
+
+procedure TClientes.SetClie_Tipo(const Value: String);
+begin
+  FClie_tipo := Value;
+end;
 
 end.

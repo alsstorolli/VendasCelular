@@ -1269,8 +1269,9 @@ var ipservidor:string;
     LResponse:IResponse;
 begin
 
-     Mensagem('iniciando a transação',1000,'S');
+//     Mensagem('iniciando a transação',1000,'S');
      dm.conexao.StartTransaction;
+
       TThread.Queue(nil, procedure
           begin
             Mensagem('conectando com  o servidor',1000,'S');
@@ -1290,12 +1291,15 @@ begin
           end);
 
       if LResponse.StatusCode=200 then begin
-         Mensagem('incluindo pedidos mestre...',1000,'S');
+//         Mensagem('incluindo pedidos mestre...',1000,'S');
          IncluiHistPedidosMestre(retorno);
       end else
-         Mensagem('retorno api='+IntToSTR(LResponse.StatusCode)+'-'+copy(retorno,1,2000),2000,'S');
+      TThread.Queue(nil, procedure
+          begin
+             Mensagem('retorno api='+IntToSTR(LResponse.StatusCode)+'-'+copy(retorno,1,2000),2000,'S');
+          end);
 
-     Mensagem('baixando pedidos detalhe da api',1000,'S');
+//     Mensagem('baixando pedidos detalhe da api',1000,'S');
      if cb.IsChecked then ipservidor:=Edenderecoftplocal.text
      else ipservidor:=Edenderecoftp.text;
      LResponse:=TRequest.New.BaseURL( 'http://'+ipservidor+':'+Edporta.Text+'/pedidosdetalhe')
@@ -1305,18 +1309,27 @@ begin
 //                 .AddBody(cJson).Put;
       retorno:=LResponse.Content;
       if LResponse.StatusCode=200 then begin
-         Mensagem('incluindo pedidos detalhe...',1000,'S');
+//         Mensagem('incluindo pedidos detalhe...',1000,'S');
          IncluiHistPedidosDetalhe(retorno);
       end else
          Mensagem('retorno api='+IntToSTR(LResponse.StatusCode)+'-'+copy(retorno,1,2000),2000,'S');
      try
-       Mensagem('Fazendo o commit na conexão',2000,'S');
+      TThread.Queue(nil, procedure
+          begin
+            Mensagem('Fazendo a gravação final dos pedidos',2000,'S');
+          end);
        dm.conexao.Commit;
-       Mensagem('Feito o commit na conexão',2000,'N');
+      TThread.Queue(nil, procedure
+          begin
+             Mensagem('Pedidos gravados com sucesso',2000,'N');
+          end);
      except
         on E: Exception do
         begin
-          Mensagem('Erro na gravação:'+E.Message,2,'S');
+          TThread.Queue(nil, procedure
+              begin
+                 Mensagem('Erro na gravação:'+E.Message,2,'S');
+              end);
           dm.conexao.Rollback; // Cancela tudo se der erro em algum registr
         end;
      end;
@@ -1650,6 +1663,10 @@ begin
       Clientes.Clie_Razaosocial:=(portadoresApi[p].GetValue<string>('clie_razaosocial'));
       Clientes.Clie_Cidade:=(portadoresApi[p].GetValue<string>('clie_cidade'));
       Clientes.Clie_Cnpjcpf:=(portadoresApi[p].GetValue<string>('clie_cnpjcpf'));
+      if Length(Trim(Clientes.Clie_Cnpjcpf))>11 then
+         Clientes.clie_tipo:='J'
+      else
+         Clientes.clie_tipo:='F';
 //      Clientes.Clie_Uf:=(portadoresApi[p].GetValue<string>('clie_uf'));
 
       if trim(portadoresApi[p].GetValue<String>('clie_repr_codigo'))='' then
@@ -1681,6 +1698,7 @@ begin
          dm.TabClientes.FieldByName('clie_cidade').asstring:=Listaclientes[p].Clie_Cidade;
          dm.TabClientes.FieldByName('clie_cnpjcpf').asstring:=Listaclientes[p].Clie_Cnpjcpf;
          dm.TabClientes.FieldByName('clie_repr_codigo').asinteger:=Listaclientes[p].Clie_repr_Codigo;
+         dm.TabClientes.FieldByName('clie_tipo').asstring:=Listaclientes[p].Clie_tipo;
          dm.TabClientes.Post;
        end;
        if (ListaClientes.Count>0) then begin
@@ -1756,7 +1774,10 @@ begin
     FS := TFormatSettings.Create('pt-BR');
 //    mensagem('parse no '+copy(cjson,1,2000)+' montando obj',0,'S');
     obj := TJsonObject.ParseJSONValue(TEncoding.UTF8.GetBytes(cjson), 0) as TJSONObject;
-    mensagem('formando array de Pedidos',0,'S');
+      TThread.Queue(nil, procedure
+          begin
+            mensagem('formando lista de Pedidos',0,'S');
+          end);
     pedidosMApi := obj.GetValue<TJSONArray>('movpeddet');
     ListaPedidos:=TObjectList<TPedidoDetalhe>.Create;
     for p := 0 to pedidosMApi.Count - 1 do begin
@@ -1776,14 +1797,20 @@ begin
     end;
     if ListaPedidos.Count>0 then begin
        if not dm.conexao.Connected then dm.conexao.Connected:=true;
-       mensagem('Apagando Pedidos Detalhe do sistema',0,'S');
+      TThread.Queue(nil, procedure
+          begin
+             mensagem('Apagando Pedidos Detalhe do sistema',0,'S');
+          end);
        dm.Q.Close;
        dm.Q.sql.Clear;
        dm.Q.sql.Add('delete from movpeddet where mpdd_status = ''U''');
        dm.Q.ExecSQL;
        dm.Q.Close;
        if not Dm.TabPedidosD.Active then Dm.TabPedidosD.Open();
-       mensagem('Incluindo '+IntToStr(ListaPedidos.Count)+' pedidos detalhe no sistema',2000,'S');
+      TThread.Queue(nil, procedure
+          begin
+             mensagem('Incluindo '+IntToStr(ListaPedidos.Count)+' pedidos detalhe no sistema',2000,'S');
+          end);
        for p:=0 to Pred(ListaPedidos.Count) do begin
 //         dm.TabPedidosD.Insert;
          dm.TabPedidosD.Append;
@@ -1805,7 +1832,10 @@ begin
          end;
        end;
        if (ListaPedidos.Count>0) then begin
-         mensagem('Efetuando a gravação dos pedidos detalhe no sistema',2000,'S');
+          TThread.Queue(nil, procedure
+              begin
+                 mensagem('Efetuando a gravação dos pedidos detalhe no sistema',2000,'S');
+              end);
          try
            dm.TabPedidosD.CachedUpdates:=true;
            if dm.TabPedidosD.ApplyUpdates(0) = 0 then dm.TabPedidosD.CommitUpdates;
@@ -1815,7 +1845,7 @@ begin
          end;
        end;
     end;
-    mensagem('Incluido '+IntToStr(ListaPedidos.Count)+' Pedidos Detalhe no sistema');
+//    mensagem('Incluido '+IntToStr(ListaPedidos.Count)+' Pedidos Detalhe no sistema');
 //    Dm.TabPedidosD.Close();
 end;
 
@@ -1833,10 +1863,13 @@ begin
     FS := TFormatSettings.Create('pt-BR');
 //    mensagem('parse no '+copy(cjson,1,2000)+' montando obj',0,'S');
     obj := TJsonObject.ParseJSONValue(TEncoding.UTF8.GetBytes(cjson), 0) as TJSONObject;
-    mensagem('formando array de Pedidos',1,'S');
+//    mensagem('formando array de Pedidos',1,'S');
     pedidosMApi := obj.GetValue<TJSONArray>('movped');
     ListaPedidos:=TObjectList<TPedidoMestre>.Create;
-    mensagem('formado array de Pedidos Mestre com '+IntToStr(pedidosMApi.Count)+' registros',1,'S');
+      TThread.Queue(nil, procedure
+          begin
+            mensagem('formado array de Pedidos Mestre com '+IntToStr(pedidosMApi.Count)+' registros',1,'S');
+          end);
     for p := 0 to Pred(pedidosMApi.Count) do begin
       PedidoM:=TPedidoMestre.Create;
       PedidoM.mped_transacao:=pedidosMApi[p].GetValue<string>('mped_transacao');
@@ -1878,14 +1911,20 @@ begin
 //    mensagem('Checando quantidade de pedidos mestre em ListaPedidos',2000,'S');
     if ListaPedidos.Count>0 then begin
        if not dm.conexao.Connected then dm.conexao.Connected:=true;
-       mensagem('Apagando Pedidos Mestre do sistema',1,'S');
+      TThread.Queue(nil, procedure
+          begin
+             mensagem('Apagando Pedidos Mestre do sistema',1,'S');
+          end);
        dm.Q.Close;
        dm.Q.sql.Clear;
        dm.Q.sql.Add('delete from movped where mped_status = ''U''');
        dm.Q.ExecSQL;
        dm.Q.Close;
        if not Dm.TabPedidosM.Active then Dm.TabPedidosM.Open();
-       mensagem('Incluindo '+IntToStr(ListaPedidos.Count)+' pedidos mestre no sistema',2000,'S');
+      TThread.Queue(nil, procedure
+          begin
+             mensagem('Incluindo '+IntToStr(ListaPedidos.Count)+' pedidos mestre no sistema',2000,'S');
+          end);
        for p:=0 to Pred(ListaPedidos.Count) do begin
 //         dm.TabPedidosM.Insert;
          dm.TabPedidosM.Append;
@@ -1901,7 +1940,7 @@ begin
 //           dm.TabPedidosM.FieldByName('mped_vlrtotal').Ascurrency:=ListaPedidos[p].mped_vlrtotal;
            dm.TabPedidosM.FieldByName('mped_vlrtotal').Ascurrency:=ListaPedidos[p].mped_vlrtotal;
          except on E:Exception do
-             showmessage('Problemas no ascurrency do mped_vlrtotal. Mensagem : '+E.Message+' '+FloatToStr(ListaPedidos[p].mped_vlrtotal) );
+             mensagem('Problemas no ascurrency do mped_vlrtotal. Mensagem : '+E.Message+' '+FloatToStr(ListaPedidos[p].mped_vlrtotal),1000,'S' );
          end;
 //       dm.TabPedidosM.FieldByName('mped_contatopedido').AsString:=ListaPedidos[p].mped_vlrtotal
 // 26.08.24
@@ -1914,7 +1953,10 @@ begin
          end;
        end;
        if (ListaPedidos.Count>0) then begin
-         mensagem('Efetuando a gravação dos pedidos mestre no sistema',2000,'S');
+      TThread.Queue(nil, procedure
+          begin
+            mensagem('Efetuando a gravação dos pedidos mestre no sistema',2000,'S');
+          end);
          try
            dm.TabPedidosM.CachedUpdates:=true;
            if dm.TabPedidosM.ApplyUpdates(0) = 0 then  dm.TabPedidosM.CommitUpdates;
@@ -1995,7 +2037,7 @@ begin
     mensagem('criado lista de Produtos');
     portadoresApi := obj.GetValue<TJSONArray>('produtos');
     ListaProdutos:=TObjectList<TProdutos>.Create;
-      for p := 0 to portadoresApi.Size - 1 do begin
+      for p := 0 to portadoresApi.Count - 1 do begin
         Produtos:=TProdutos.Create;
         Produtos.Esto_Codigo:=portadoresApi[p].GetValue<string>('esto_codigo');
         Produtos.Esto_Descricao:=(portadoresApi[p].GetValue<string>('esto_descricao'));
@@ -2698,12 +2740,11 @@ begin
                 BaixaHistoricoPedidos;
                 TThread.Synchronize(nil, procedure
                 begin
-//                        TLoading.Hide;
-                   Memomsg.BeginUpdate;
-                   Memomsg.ScrollToItem(Memomsg.ListItems[Memomsg.Count - 1]);
+//                   Memomsg.BeginUpdate;
+//                   Memomsg.ScrollToItem(Memomsg.ListItems[Memomsg.Count - 1]);
                    AniIndicator1.Visible := false;
                    AniIndicator1.Enabled := false;
-                   Memomsg.EndUpdate;
+//                   Memomsg.EndUpdate;
 
                 end);
 
